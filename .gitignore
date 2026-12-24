@@ -1,0 +1,31 @@
+# Unity'nin kendi ürettikleri
+SayinKatMalikleri/Library/
+SayinKatMalikleri/Temp/
+SayinKatMalikleri/Obj/
+SayinKatMalikleri/Logs/
+SayinKatMalikleri/UserSettings/
+SayinKatMalikleri/MemoryCaptures/
+SayinKatMalikleri/Recordings/
+SayinKatMalikleri/Derleme/
+*.csproj
+*.sln
+*.slnx
+.vs/
+.idea/
+.vscode/
+
+# Sanat: yeniden üretilebilen ara dosyalar
+Sanat/onizleme/*
+!Sanat/onizleme/tam_oyun.png
+*.npy
+*.blend1
+__pycache__/
+
+# Gizli bilgiler
+.env*
+*.p12
+*.mobileprovision
+*.keystore
+*.jks
+
+.DS_Store

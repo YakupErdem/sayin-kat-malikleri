@@ -1,0 +1,28 @@
+using System.Collections.Generic; using System.Linq; using UnityEditor; using UnityEngine;
+namespace SKM.Editor
+{
+    /// Deneme oyuncusu: menüden toplantıya kadar gerçek dokunuşlarla oynar, her yeni durumda kare alır, takılırsa söyler.
+    public static class Robot
+    {
+        static readonly List<string> gunluk = new(); static double son, durumBas, basla; static string onceki = "", mod = ""; static int kareNo, hata; static bool kare; static float hiz = 1; static readonly Dictionary<string, int> sayac = new(); static double kareAn; static string kareAd; static readonly System.Random r = new(5); static int turSay, parolaKalan = -1;
+        static readonly string[] Dugmeler = { "PEKİ", "DEVAM", "ERTESİ", "TOPLANTIYA", "GÖREVE", "ANAHTARI", "ANA MENÜ", "TAMAM", "KAPAT", "ÇIKIYORUM", "SON" };
+        public static string Kos(string m, bool kareAl, float h) { mod = m; kare = kareAl; hiz = h; gunluk.Clear(); sayac.Clear(); kareNo = 0; hata = 0; turSay = 0; onceki = ""; basla = son = durumBas = EditorApplication.timeSinceStartup; EditorApplication.update -= Adim; EditorApplication.update += Adim; Application.logMessageReceived -= Log; Application.logMessageReceived += Log; var d = Deneme.Bas(m.StartsWith("gunluk") ? "GÜNÜN" : m.StartsWith("sonsuz") ? "KAPI KAPI" : Kayit.Gun > 0 && Kayit.Gun < Senaryo.GunSay ? "DEVAM ET" : Kayit.Bitti ? "YENİ DÖNEM" : "KAPIYI ÇAL"); return "başladı " + d; }
+        static void Log(string c, string s, LogType t) { if (t is LogType.Error or LogType.Exception or LogType.Assert) { hata++; gunluk.Add("HATA " + c + " @ " + s.Split('\n').FirstOrDefault()); } }
+        public static string Rapor(int n = 60) => (EditorApplication.timeSinceStartup - basla).ToString("F0") + " sn, hata " + hata + ", tur " + turSay + ", " + Deneme.Durum() + "\n" + string.Join("\n", gunluk.Skip(System.Math.Max(0, gunluk.Count - n)));
+        public static string Dur() { EditorApplication.update -= Adim; Application.logMessageReceived -= Log; Time.timeScale = 1; return "durdu"; }
+        static void Cek(string ad, float gec = 0) { if (!kare) return; sayac.TryGetValue(ad, out var k); if (k >= (mod.Contains("bol") ? 9 : 2)) return; sayac[ad] = k + 1; kareAd = (kareNo++).ToString("00") + "_" + ad; kareAn = EditorApplication.timeSinceStartup + gec; }
+        static void Adim()
+        {
+            if (!EditorApplication.isPlaying || !Oyun.I) { Dur(); return; } double t = EditorApplication.timeSinceStartup; if (kareAd != null && t > kareAn) { Deneme.Kare("r" + kareAd); kareAd = null; } if (Time.timeScale > .5f) Time.timeScale = hiz; if (t - son < .22) return; son = t;
+            string d = Oyun.I.SonDurum, ust = d.Split(' ')[0]; var dg = Object.FindObjectsByType<Dugme>(FindObjectsInactive.Exclude); var zarf = dg.FirstOrDefault(x => x.name == "zarf" && x.GetComponent<UnityEngine.UI.Image>().sprite.name == "zarf"); var tonlar = dg.Where(x => x.name.StartsWith("Ton") && x.name.Length == 4).ToArray(); var yz = dg.Select(x => (x, y: x.GetComponentInChildren<TMPro.TextMeshProUGUI>())).FirstOrDefault(p => p.y && Dugmeler.Any(b => p.y.text.StartsWith(b)) && p.x.transform.localScale.x > .9f && p.x.transform.root.name == "Arayuz" && !p.x.name.StartsWith("Zil")).x;
+            string ad = zarf ? "zarf" : tonlar.Length == 3 ? "ton" : yz && Arayuz.I.Modal ? "ekran" + yz.transform.parent.name + yz.GetComponentInChildren<TMPro.TextMeshProUGUI>().text.Split(' ')[0] : ust; if (ad != "Parola") parolaKalan = -1; if (ad != onceki) { onceki = ad; durumBas = t; if (ad is "Arama" or "Zil" or "ton" or "Konusma" || ad.StartsWith("ekran")) { Cek(ad.Split('.')[0], ad == "Arama" ? .9f : ad.StartsWith("ekran") ? .1f : .55f); } if (ad == "Zil") turSay++; gunluk.Add((t - basla).ToString("F1") + " " + ad + " | " + Deneme.Durum()); }
+            double g = t - durumBas; if (g > 40) { gunluk.Add("TAKILDI " + Deneme.Durum()); durumBas = t; Cek("takildi"); }
+            if (ad == "zarf") { if (g > .8) { Merkez(zarf); Cek("zarfacik", 1.6f); } } else if (ad == "ton") { if (g > 1.2) { var h = Object.FindObjectsByType<TMPro.TextMeshProUGUI>(FindObjectsInactive.Exclude).Select(x => System.Array.IndexOf(Senaryo.HuyIpucu, x.text)).FirstOrDefault(i => i >= 0); int s = mod.Contains("kotu") ? 0 : new[] { 0, 2, 1 }[Mathf.Max(0, h)]; Merkez(tonlar.First(x => x.name == "Ton" + s)); } } else if (ad.StartsWith("ekran")) { if (g > .9) Merkez(yz); }
+            else if (Vana.I && Vana.I.Acik) { Cek("vana", .1f); for (int i = 0; i < 4; i++) Vana.I.Cevir(-32); }
+            else if (ad == "Parola") { if (parolaKalan < 0) parolaKalan = mod.Contains("kotu") ? 1 : Oyun.I.parolaK; if (parolaKalan > 0 && g > .5) { Deneme.Tikla(.5f, .5f); parolaKalan--; } }
+            else if (ad == "Zil") { if (g > 1) gunluk.Add(Deneme.Esya(r.Next(2) == 0 ? "zil" : "kapi")); }
+            else if (ad == "Arama" && g > (mod.Contains("yavas") ? 5.5 : 1.6)) { if (Oyun.I.TeftisVar) { Cek("teftis"); return; } if (Bugu.I.Acik && Bugu.I.Kalan() > .3f) Cek("bugu", .1f); if (!Isik.I.elektrikVar) { Cek("karanlik"); gunluk.Add(Deneme.Esya("otomat")); return; } if (mod.Contains("kacir")) { var ay = dg.FirstOrDefault(x => x.GetComponentInChildren<TMPro.TextMeshProUGUI>()?.text == "AYAĞINI KOY"); if (ay) { gunluk.Add("AYAK"); Merkez(ay); Cek("ayak", .5f); } return; } if (mod.Contains("yanlis") && g < 2.1) { gunluk.Add(Deneme.Esya("mobilya")); return; } var id = d.Contains(" ") ? d.Split(' ')[1].Split(',')[0] : ""; gunluk.Add(Deneme.Esya(id)); Cek("yakala", .75f); Cek("itiraf", 2.6f); }
+        }
+        static void Merkez(Component c) { var rt = (RectTransform)c.transform; var p = rt.TransformPoint(rt.rect.center); gunluk.Add("  bas " + c.name + " -> " + Deneme.Tikla(p.x / Screen.width, p.y / Screen.height)); }
+    }
+}
